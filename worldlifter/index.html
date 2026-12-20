@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorldLifter: Photorealistic, Controllable, and Physics-Grounded Scene Generation from a Single Image</title>
+<link rel="canonical" href="https://wei-lifu.github.io/worldlifter/">
+<meta name="description" content="WorldLifter generates photorealistic robot videos from a single RGB image and simulated motion. The paper presents the method, multi-view results, and real-robot experiments.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=lift1">
+<script defer src="page.js?v=lift1"></script>
+<script defer src="rebuild.js"></script>
+<script defer src="cameras.js"></script>
+<script defer src="orbit-tracks.js"></script>
+<script defer src="camera-view.js?v=orbit1"></script>
+</head>
+<body id="top">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="play" viewBox="0 0 24 24"><path d="M6.5 4.5v15l13-7.5z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13m7-13v13" stroke-width="3.4"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6M4 4h6M4 4v6m10 10h6v-6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="drag" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6 0 5-5-5-5"/></symbol>
+</svg>
+<main>
+  <header class="wrap intro">
+    <h1><strong>WorldLifter:</strong> Photorealistic, Controllable, and <span>Physics-Grounded</span> Scene Generation from a Single Image</h1>
+    <div class="authors">
+      <span>Lifu Wei<sup>1,*</sup></span><span>Songhe Wang<sup>2,*</sup></span><span>Shixun Huang<sup>1</sup></span><span>Siyuan Chen<sup>1</sup></span><span>Heng Zhang<sup>1</sup></span><span>Weijia Zeng<sup>1</sup></span><span>Caoliwen Wang<sup>1</sup></span><span>Yuyang Wang<sup>3</sup></span>
+      <span>Kwang Moo Yi<sup>1</sup></span><span>Chuang Gan<sup>4</sup></span><span>Bo Dong<sup>5</sup></span><span>Xiao Cui<sup>5</sup></span><span>Chao Liu<sup>1</sup></span><span>David J. Miller<sup>2</sup></span><span>Peter Yichen Chen<sup>1</sup></span>
+    </div>
+    <div class="affils">
+      <span><sup>1</sup>University of British Columbia</span><span><sup>2</sup>Pennsylvania State University</span><span><sup>3</sup>California Institute of Technology</span><span><sup>4</sup>University of Massachusetts at Amherst</span><span><sup>5</sup>Zelos Tech</span><span><sup>*</sup>Equal contribution</span>
+    </div>
+    <div class="resources">
+      <a href="WorldLifter.pdf" target="_blank" rel="noopener">Paper<span> (PDF)</span></a>
+      <a href="https://arxiv.org/abs/2612.00969" target="_blank" rel="noopener">arXiv</a>
+      <a id="watch" href="media/worldlifter.mp4">Project video<span> (2:45)</span></a>
+      <a href="#citation">BibTeX</a>
+    </div>
+  </header>
+  <div class="showcase" role="region" aria-label="Featured generated videos">
+    <button id="prev" aria-label="Previous featured videos"><svg class="back"><use href="#next"/></svg></button>
+    <div id="featured" aria-live="polite"></div>
+    <button id="forward" aria-label="Next featured videos"><svg><use href="#next"/></svg></button>
+  </div>
+  <noscript><div class="wrap"><video controls playsinline poster="media/film.jpg" src="media/worldlifter.mp4"></video></div></noscript>
+  <div class="wrap contents">
+    <nav aria-label="Sections">
+      <a href="#top" aria-current="location"><span class="long">Overview</span><span class="short">Top</span></a>
+      <a href="#method">Method</a>
+      <a href="#gallery">Videos</a>
+      <a href="#results">Results</a>
+      <a href="#transfer">Sim-to-real</a>
+      <a href="#citation"><span class="long">Citation</span><span class="short">Cite</span></a>
+    </nav>
+    <button id="motion" aria-label="Pause all previews"><svg><use href="#pause"/></svg></button>
+  </div>
+  <section class="wrap" id="method">
+    <div class="method-title">
+      <h2>Method</h2>
+      <a href="media/pipeline.pdf" target="_blank" rel="noopener"><span>Model </span>architecture (PDF)</a>
+    </div>
+    <figure id="architecture">
+      <a href="media/pipeline.png" target="_blank" rel="noopener" aria-label="Enlarge the model architecture diagram" aria-haspopup="dialog">
+        <img src="media/pipeline.png" width="2300" height="1160" alt="WorldLifter calibrates the camera and places objects in a 3D scene. The Wan video transformer combines simulated geometry, a 3D anchor and scene memory to render external and wrist camera views.">
+      </a>
+      <figcaption>
+        <p><strong>Scene reconstruction.</strong> We use the robot’s geometry and initial joint angles to recover camera pose and scale from one photo. An agent aligns task-relevant objects with their outlines in the image.</p>
+        <p><strong>Video generation.</strong> Given a joint trajectory, the simulator computes how objects move. A fine-tuned Wan2.2 model uses that motion and the photo to render the original view or a new one.</p>
+      </figcaption>
+    </figure>
+    <div id="reconstruction" role="region" aria-labelledby="liftTitle">
+      <div class="line">
+        <h3 id="liftTitle">Stage 1 · Scene reconstruction</h3>
+        <div class="options" id="liftCases" role="group" aria-label="Reconstruction example">
+          <button data-value="ur" aria-pressed="true">UR7e</button>
+          <button data-value="omx">OMX</button>
+          <button data-value="pot">VITRA</button>
+          <button data-value="cabinet">DROID</button>
+        </div>
+      </div>
+      <p id="liftSummary"></p>
+      <div class="lift-pair">
+        <figure>
+          <button class="tile" id="inspectLift" aria-haspopup="dialog">
+            <img id="liftImage" loading="lazy" alt="">
+            <span class="zoom"><svg aria-hidden="true"><use href="#expand"/></svg></span>
+          </button>
+          <figcaption><span id="liftCaption"></span><button class="textlink" id="liftEnlarge">Enlarge</button></figcaption>
+        </figure>
+        <figure>
+          <div id="turntable">
+            <video muted loop playsinline preload="none" id="liftOrbit" aria-label="360-degree view of the reconstructed meshes"></video>
+            <input type="range" min="0" max="179" value="0" id="turnAngle" aria-label="Rotate the reconstructed scene">
+          </div>
+          <figcaption><span>Assembled scene</span><div class="spin-control">
+            <button id="spinToggle" class="textlink">Pause</button>
+            <button id="spinReset" class="textlink">Reset</button>
+          </div></figcaption>
+        </figure>
+        <div id="liftSteps" role="group" aria-label="Reconstruction stages"></div>
+      </div>
+      <p class="note" id="liftDetail" aria-live="polite"></p>
+      <p id="liftResult">On 14 synthetic scenes, using the robot as a scale reference reduced mean object position error from 51.0 cm with depth alone to 3.2 cm. <a href="WorldLifter.pdf#page=15" target="_blank" rel="noopener">Tables S3 and S4</a> report the synthetic comparison and silhouette overlap on real images.</p>
+    </div>
+    <div class="line">
+      <h3>Stage 2 · From simulation to video</h3>
+      <div class="options" id="pipelineOptions" role="group" aria-label="Pipeline example"><button data-value="ur" aria-pressed="true">UR7e</button><button data-value="cradle">Newton’s cradle</button></div>
+    </div>
+    <div id="pipeline" class="four"></div>
+    <div class="line">
+      <h3>Simulation and generated video</h3>
+      <div class="options" id="compareOptions" role="group" aria-label="Comparison example"><button data-value="ur" aria-pressed="true">UR7e</button><button data-value="cradle">Newton’s cradle</button><button data-value="h1">Unitree H1</button></div>
+    </div>
+    <div class="comparison">
+      <div id="wipe">
+        <div id="pair"></div><span class="tag left">Simulation</span><span class="tag right">WorldLifter</span>
+        <i><svg><use href="#drag"/></svg></i>
+        <input id="divider" type="range" min="0" max="100" value="45" aria-label="Simulation coverage" aria-valuetext="45% simulation">
+      </div>
+      <div class="explain">
+        <p id="caseText"></p>
+        <p>We project visible pixels from the photograph onto moving 3D surfaces. Storing appearance in each object’s local coordinates helps preserve its texture when it reappears after an occlusion.</p>
+        <p class="note">Drag the divider to compare frames. <button class="textlink" id="chapter">View in project video</button></p>
+      </div>
+    </div>
+    <div id="multi-view" role="region" aria-labelledby="viewTitle">
+    <div class="line">
+      <h3 id="viewTitle">Multi-view generation</h3>
+      <div class="options" id="viewOptions" role="group" aria-label="Multi-view example"><button data-value="orbit" aria-pressed="true">DROID · Orbit</button><button data-value="droid">DROID · Fixed</button><button data-value="sim">Simulation</button></div>
+    </div>
+    <p id="viewDescription" aria-live="polite">We generate the fixed and wrist views together and sample the orbit view separately. All three follow the same recorded motion at half speed.</p>
+    <div class="shot-options">
+      <div class="options" id="orbitOptions" role="group" aria-label="DROID orbit task">
+        <button data-value="Drawer" aria-pressed="true">Open drawer</button>
+        <button data-value="Egg">Pick up egg</button>
+        <button data-value="Car">Push car</button>
+        <button data-value="Blocks">Lift block</button>
+      </div>
+      <div hidden class="options" id="taskOptions" role="group" aria-label="Robot action">
+        <button data-value="Pick" aria-pressed="true">Pick up</button>
+        <button data-value="Push">Push</button>
+        <button data-value="Drawer">Open drawer</button>
+      </div>
+      <div class="shot-tools">
+        <button class="textlink" id="shotInput">Input frame</button>
+        <label><input type="checkbox" id="showPaths" checked> Camera paths</label>
+      </div>
+    </div>
+    <div id="rig">
+      <div id="views"></div>
+      <figure id="plan">
+        <canvas width="1024" height="576" id="viewMap" tabindex="0" aria-label="3D view of the camera poses. Drag or use arrow keys to rotate. Press Home to reset."></canvas>
+        <figcaption><span>Camera positions</span><button id="planTop" class="textlink">Top view</button><button id="planReset" class="textlink">Reset</button></figcaption>
+        <span class="planHint">Drag a path to seek</span>
+      </figure>
+    </div>
+    <div class="transport">
+      <button id="shotPlay" aria-label="Pause views"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+      <input type="range" min="0" max="119" step="1" value="0" id="shotTime" aria-label="Scrub all three camera views">
+      <output id="shotStamp" for="shotTime" aria-live="off">0.00 / 8.00 s</output>
+      <button id="shotSpeed" aria-label="Slow motion" aria-pressed="false">1×</button>
+    </div>
+    <p id="pathNote" class="note">Drag the background to rotate the 3D view, or drag along a camera path to scrub all three videos. The green line tracks the wrist camera. The point cloud combines the generated view from A with its depth map.</p>
+    <p id="orbitNote" class="note">These NV2b examples use camera A’s first RGB frame for appearance and two external views for geometric alignment. Distances come from the motion controls. Fine details can differ across views.</p>
+    </div>
+    <details>
+      <summary>Training and ablation study</summary>
+      <p>We fine-tune Wan2.2-5B on simulated rollouts and DROID robot trajectories. A separate head predicts geometry velocity. We set the geometry noise level to zero on simulated objects to preserve their geometry, while allowing the model to refine the background.</p>
+      <p>Entity-centric memory stores first-frame features on each moving object. Removing that memory at inference increased LPIPS by 28.9% on 36 simulated clips with occlusions.</p>
+    </details>
+  </section>
+  <section class="wrap" id="gallery">
+    <h2>Generated videos</h2>
+    <div id="filters" class="options" role="group" aria-label="Filter videos"></div>
+    <div id="clips" class="three"></div>
+  </section>
+  <section class="wrap" id="results">
+    <h2>Video evaluation</h2>
+    <p>We evaluated 791 clips from 381 held-out scenes. The example below pairs a real UR7e recording with videos generated from the same first frame.</p>
+    <div class="line">
+      <h3>Comparison with other methods</h3>
+      <div class="options" id="baselineOptions" role="group" aria-label="Comparison baseline"><button data-value="robo" aria-pressed="true">RoboRender</button><button data-value="cosmos">Cosmos-Transfer</button><button data-value="wan">Wan2.2-Fun-Control</button></div>
+    </div>
+    <div id="bench" class="three"></div>
+    <div class="table-wrap">
+      <table><caption>Robot video quality on real and simulated clips</caption>
+      <thead><tr><th rowspan="2">Method</th><th colspan="2">Same view</th><th colspan="2">Novel view</th></tr><tr><th>PSNR ↑</th><th>LPIPS ↓</th><th>PSNR ↑</th><th>LPIPS ↓</th></tr></thead>
+      <tbody><tr><th>RoboRender</th><td>18.2</td><td>0.208</td><td>11.4</td><td>0.561</td></tr>
+      <tr><th>Cosmos-Transfer</th><td>13.5</td><td>0.495</td><td>10.6</td><td>0.651</td></tr>
+      <tr><th>Wan2.2-Fun-Control</th><td>23.6</td><td>0.083</td><td>9.5</td><td>0.629</td></tr>
+      <tr><th>Ctrl-World</th><td>22.1</td><td>0.273</td><td>7.7</td><td>0.958</td></tr>
+      <tr><th>Wan2.2-TI2V</th><td>15.4</td><td>0.352</td><td>10.5</td><td>0.715</td></tr>
+      <tr><th>WorldLifter</th><td>28.7</td><td>0.041</td><td>16.5</td><td>0.375</td></tr></tbody></table>
+    </div>
+    <p class="note">PSNR is measured in dB. Higher PSNR and lower LPIPS indicate a closer match. Each method is scored on the clips it produced. The supplement also compares the common subset.</p>
+    <details>
+      <summary>Physical interactions in the benchmark</summary>
+      <p>WorldLifter moved the lid in the correct direction in all 186 box-flap clips. In 95.2% of clips, the mean angle error was below 10°. Across 59 billiards clips, 54.2% met the 15 cm trajectory threshold and 62.7% placed the first collision within 100 ms of the simulated reference.</p>
+      <a class="figure" href="media/physics.jpg" target="_blank" rel="noopener"><img loading="lazy" src="media/physics.jpg" alt="Open the paper’s frame comparisons for closing and opening hinged doors and striking billiard balls."></a>
+      <p class="note">GT denotes the reference simulation. The starred PhysGen3D examples use a fallback for pose registration.</p>
+    </details>
+  </section>
+  <section class="wrap" id="transfer">
+    <h2>Sim-to-real transfer</h2>
+    <p>We trained Diffusion Policy on simulated demonstrations and tested it on three real robots without fine-tuning. Across five robot–task pairs, policies trained on WorldLifter videos succeeded in 138 of 250 trials (55.2%). Policies trained on MuJoCo renderings succeeded in 10 of 250 (4.0%).</p>
+    <div id="policy" class="three"></div>
+    <div class="line">
+      <h3>Task success rate</h3>
+      <div class="options" id="domain" role="group" aria-label="Evaluation environment"><button data-value="real" aria-pressed="true">Real robots</button><button data-value="sim">MuJoCo simulation</button></div>
+    </div>
+    <div class="legend"><span>WorldLifter training videos</span><span>MuJoCo training videos</span></div>
+    <div id="chart" aria-live="polite"></div>
+    <p class="note">Each robot and task pair was tested 50 times per policy in each environment. Objects were placed within the training region. <button id="failure" class="textlink">Failed grasp on the OMX</button></p>
+    <details>
+      <summary>Agent adaptation in fog</summary>
+      <p>In a separate five-episode study, a robot had to move an orange to a mark hidden by fog. After each practice run, the agent passed along up to 20 lines of strategy notes. Its model weights stayed fixed.</p>
+      <p>The agent learned to locate both the orange and the mark before grasping and to lower its wrist camera for a clearer view. Completion time fell from about 14.5 to 3.5 minutes between the first and fifth episodes. The command count fell from 80 to 32.</p>
+      <a class="figure" href="media/agent.jpg" target="_blank" rel="noopener"><img loading="lazy" src="media/agent.jpg" alt="Open the comparison of completion time after practice in the fog world and conventional simulation."></a>
+    </details>
+    <details><summary>Limitations</summary>
+      <p>A closed drawer hides its contents, so the video model can generate plausible objects that differ from what is inside. Large camera movements can change the distant background. Contact and motion also depend on the simulator and the physical parameters assigned to each object.</p>
+    </details>
+  </section>
+  <section class="wrap" id="citation">
+    <div class="line"><h2>Citation</h2><button class="textlink" id="copyBib"><span aria-live="polite">Copy BibTeX</span></button></div>
+    <pre><code id="bib">@article{wei2026worldlifter,
+  title = {{WorldLifter}: Photorealistic, Controllable, and Physics-Grounded Scene Generation from a Single Image},
+  author = {Wei, Lifu and Wang, Songhe and Huang, Shixun and Chen, Siyuan and Zhang, Heng and Zeng, Weijia and Wang, Caoliwen and Wang, Yuyang and Yi, Kwang Moo and Gan, Chuang and Dong, Bo and Cui, Xiao and Liu, Chao and Miller, David J. and Chen, Peter Yichen},
+  journal = {arXiv preprint arXiv:2612.00969},
+  year = {2026},
+  url = {https://arxiv.org/abs/2612.00969}
+}</code></pre>
+  </section>
+</main>
+<footer class="wrap"><a href="#top">Back to top</a></footer>
+<dialog id="diagramViewer" aria-labelledby="diagramTitle">
+  <div class="dialogbar">
+    <h3 id="diagramTitle">Model architecture</h3>
+    <button aria-label="Close diagram"><svg><use href="#close"/></svg></button>
+  </div>
+  <div class="diagram-pan" tabindex="0" role="region" aria-label="Enlarged diagram. Scroll to explore.">
+    <img src="media/pipeline.png" width="2300" height="1160" alt="Enlarged view of scene reconstruction and physics-grounded video generation.">
+  </div>
+</dialog>
+<dialog id="viewer" aria-labelledby="videoTitle">
+  <div class="dialogbar"><h3 id="videoTitle"></h3><button id="dismiss" aria-label="Close media"><svg><use href="#close"/></svg></button></div>
+  <div class="playerbox"><video id="player" controls playsinline></video><canvas id="moviePath" hidden aria-hidden="true"></canvas></div>
+  <div id="chapters" aria-label="Video chapters"></div>
+  <div id="browse"><button id="before" aria-label="Previous item"><svg class="back"><use href="#next"/></svg></button><span></span><button id="after" aria-label="Next item"><svg><use href="#next"/></svg></button></div>
+</dialog>
+</body>
+</html>
